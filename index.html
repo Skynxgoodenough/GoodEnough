@@ -13,23 +13,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;700&family=Fraunces:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
-/* Interactive Companion Pet */
-.pet-card{display:flex;align-items:center;gap:14px;position:relative;overflow:hidden;background:linear-gradient(135deg,var(--card),color-mix(in srgb,var(--acc) 7%,var(--card)))}
-.pet-stage{width:88px;height:88px;border-radius:20px;background:var(--acc2);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;flex:none;user-select:none;transition:transform .12s ease}
-.pet-stage:active{transform:scale(.92)}
-.pet-stage svg{width:68px;height:68px;animation:petFloat 2.8s ease-in-out infinite}
-.pet-stage.bounce svg{animation:petBounce .45s ease}
-@keyframes petFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-@keyframes petBounce{0%,100%{transform:scale(1) translateY(0)}35%{transform:scale(1.12,.9) translateY(-10px)}65%{transform:scale(.95,1.06) translateY(0)}}
-.pet-blink{transform-origin:center 38px;animation:petBlink 4.2s infinite}
-@keyframes petBlink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.12)}}
-.pet-pop{position:absolute;top:6px;right:8px;font-size:13px;font-weight:700;color:var(--acc);animation:petPop .7s ease forwards;pointer-events:none}
-@keyframes petPop{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-22px)}}
-.pet-stats{display:flex;gap:8px;margin-top:6px}
-.pet-stat{flex:1}
-.pet-stat .bar{height:5px;margin:3px 0 0}
-.pet-acts{display:flex;gap:6px;margin-top:10px}
-.pet-acts .btn{flex:1;padding:6px 8px;font-size:12.5px}
 <style>
 :root{
   --bg:#f4f6fb;
@@ -403,7 +386,7 @@ function themeCard(){
 
 function settings(){
   const u=ui();
-  const homes=[['pet','Companion pet'],['dash','Dashboard'],['cal','Calendar'],['todo','To-do list'],['routine','Daily routine'],['streak','Streak'],['wotd','Word of the day'],['short','Shortcuts'],['journal','Journal']];
+  const homes=[['dash','Dashboard'],['cal','Calendar'],['todo','To-do list'],['routine','Daily routine'],['streak','Streak'],['wotd','Word of the day'],['short','Shortcuts'],['journal','Journal']];
   return `<h1>Settings</h1>${profCard()}${themeCard()}${remCard()}`+
   `<div class="card"><b>Navigation Tabs</b><p class="mute">Rename, hide or reorder tabs</p>${u.order.filter(id=>id!=='per'||S.gender==='f').map(id=>{const m=ALL.find(x=>x.id===id),lock=id==='home'||id==='set';return `<div class="g" style="align-items:center"><span class="mute">${ICO(m.i,18)}</span><input value="${esc(u.names[id]||m.n)}" onchange="ui().names['${id}']=this.value.trim();save();render()"><input type="checkbox" ${u.hide[id]?'':'checked'} ${lock?'disabled':''} onchange="ui().hide['${id}']=!this.checked;save();render()"><button class="btn alt" style="padding:8px 10px" onclick="moveTab('${id}',-1)">↑</button><button class="btn alt" style="padding:8px 10px" onclick="moveTab('${id}',1)">↓</button></div>`}).join('')}</div>`+
   `<div class="card"><b>Home Sections</b>${homes.map(h=>`<label class="g" style="align-items:center"><input type="checkbox" ${u.home[h[0]]!==0?'checked':''} onchange="ui().home['${h[0]}']=this.checked?1:0;save();render()">${h[1]}</label>`).join('')}</div>`+
@@ -695,73 +678,8 @@ function cycleCard(){if(S.gender!=='f')return '';const ci=cyInfo(),lk=S.pin&&!un
 function perDay(d){if(S.gender!=='f'||(S.pin&&!unl))return '';const o=(S.cd||{})[d],k=cyMark(d),FL=['','Light','Medium','Heavy'];if(!o&&k!=='p')return '';return `<div style="margin-top:10px"><b>${ICO('per')} Cycle</b><div class="mute">${k==='p'?'Period day':''}${o&&o.f?' · flow: '+FL[o.f]:''}${o&&o.sy&&o.sy.length?' · '+o.sy.join(', '):''}${o&&o.n?'<br>'+esc(o.n):''}</div></div>`}
 function welcome(){return `<div class="card"><b>Welcome</b><div class="mute" style="margin:4px 0 8px">What should we call you? You can change this any time in Settings.</div><div class="g"><input id="wn" placeholder="Your name"></div><div class="g" style="align-items:center"><span class="mute" style="flex:1">Gender (optional)</span><select id="wg" style="${SEL};flex:1"><option value="">Prefer not to say</option><option value="f">Female</option><option value="m">Male</option></select></div><div class="g"><button class="btn" data-a="wname">Save</button><button class="btn bad" data-a="wskip">Skip</button></div></div>`}
 function profCard(){const z=['','Asia/Dhaka','Asia/Kolkata','Asia/Karachi','Asia/Dubai','Asia/Singapore','Asia/Tokyo','Europe/London','Europe/Paris','America/New_York','America/Chicago','America/Los_Angeles','Australia/Sydney'];return `<div class="card"><b>Profile</b><div class="mute" style="margin:4px 0 8px">Your name appears in the greeting on Home</div><input value="${esc(S.name||'')}" placeholder="Your name" onchange="S.name=this.value.trim();save();render()"><div class="g" style="align-items:center"><span class="mute" style="flex:1">Gender</span><select style="${SEL};flex:1" onchange="S.gender=this.value;save();render()"><option value="" ${!S.gender?'selected':''}>Prefer not to say</option><option value="f" ${S.gender==='f'?'selected':''}>Female</option><option value="m" ${S.gender==='m'?'selected':''}>Male</option></select></div><div class="g" style="align-items:center"><span class="mute" style="flex:1">Time zone</span><select style="${SEL};flex:2" onchange="S.tz=this.value;save();render()">${z.map(x=>`<option value="${x}" ${(S.tz||'')===x?'selected':''}>${x||'Auto (this device)'}</option>`).join('')}</select></div></div>`}
-let petAnim=false,petPop='';
-function getPet(){
-  const P=S.pet||(S.pet={name:'Mochi',type:'cat',xp:0,lvl:1,hp:80,en:85,msg:''});
-  return P;
-}
-function petSVG(type,mood){
-  const eye=mood==='sleep'
-    ? `<path d="M24 38q4 3 8 0M44 38q4 3 8 0" stroke="#1e293b" stroke-width="2.6" stroke-linecap="round" fill="none"/>`
-    : `<g class="pet-blink"><circle cx="28" cy="37" r="3.6" fill="#1e293b"/><circle cx="48" cy="37" r="3.6" fill="#1e293b"/><circle cx="29.2" cy="35.8" r="1.2" fill="#fff"/><circle cx="49.2" cy="35.8" r="1.2" fill="#fff"/></g>`;
-  const mouth=mood==='happy'
-    ? `<path d="M32 45q6 6 12 0" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round" fill="none"/>`
-    : `<path d="M34 46q4 3 8 0" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" fill="none"/>`;
-  if(type==='bot') return `<svg viewBox="0 0 76 76" fill="none"><line x1="38" y1="8" x2="38" y2="18" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round"/><circle cx="38" cy="8" r="4.5" fill="#ec4899"/><rect x="14" y="18" width="48" height="40" rx="15" fill="var(--acc)" fill-opacity=".18" stroke="var(--acc)" stroke-width="3"/><rect x="20" y="26" width="36" height="24" rx="10" fill="#fff"/>${eye}${mouth}<rect x="8" y="34" width="6" height="12" rx="3" fill="var(--acc)"/><rect x="62" y="34" width="6" height="12" rx="3" fill="var(--acc)"/></svg>`;
-  if(type==='bun') return `<svg viewBox="0 0 76 76" fill="none"><ellipse cx="26" cy="18" rx="7" ry="15" fill="#fff" stroke="var(--acc)" stroke-width="2.6"/><ellipse cx="50" cy="18" rx="7" ry="15" fill="#fff" stroke="var(--acc)" stroke-width="2.6"/><ellipse cx="26" cy="19" rx="3.2" ry="9" fill="#f9a8d4"/><ellipse cx="50" cy="19" rx="3.2" ry="9" fill="#f9a8d4"/><rect x="14" y="24" width="48" height="38" rx="20" fill="#fff" stroke="var(--acc)" stroke-width="2.8"/><circle cx="22" cy="43" r="4" fill="#fbcfe8"/><circle cx="54" cy="43" r="4" fill="#fbcfe8"/>${eye}${mouth}</svg>`;
-  return `<svg viewBox="0 0 76 76" fill="none"><path d="M18 32L14 12l16 12h16l16-12-4 20" fill="#fff" stroke="var(--acc)" stroke-width="2.8" stroke-linejoin="round"/><rect x="13" y="22" width="50" height="40" rx="20" fill="#fff" stroke="var(--acc)" stroke-width="2.8"/><circle cx="22" cy="43" r="4" fill="#fbcfe8"/><circle cx="54" cy="43" r="4" fill="#fbcfe8"/>${eye}${mouth}</svg>`;
-}
-function petAct(a){
-  const P=getPet();
-  const lines={pet:['Purrs happily!','Loved that pat!','Ready to crush today!'],feed:['Yum! +Energy','So tasty!','Powered up!'],play:['Zoomies!','That was fun!','+15 XP!'],rest:['Quick power nap…','Cozy vibes.','Energy restored!']};
-  if(a==='pet'){P.hp=Math.min(100,P.hp+6);P.xp+=4;petPop='+4 XP'}
-  else if(a==='feed'){P.en=Math.min(100,P.en+18);P.hp=Math.min(100,P.hp+8);P.xp+=8;petPop='+Energy'}
-  else if(a==='play'){P.hp=Math.min(100,P.hp+15);P.en=Math.max(10,P.en-10);P.xp+=15;petPop='+15 XP'}
-  else if(a==='rest'){P.en=Math.min(100,P.en+25);petPop='Zzz…'}
-  const need=P.lvl*100;
-  if(P.xp>=need){P.xp-=need;P.lvl++;petPop='LVL UP!'}
-  const arr=lines[a];P.msg=arr[Math.floor(Math.random()*arr.length)];
-  petAnim=true;save();render();
-  setTimeout(()=>{petAnim=false;petPop='';const s=$('#petStage');if(s)s.classList.remove('bounce')},480);
-}
-function petCycle(){
-  const P=getPet(),ord=['cat','bot','bun'];
-  P.type=ord[(ord.indexOf(P.type)+1)%ord.length];
-  save();render();
-}
-function petRename(){
-  const P=getPet(),n=prompt('Name your pet:',P.name);
-  if(n&&n.trim()){P.name=n.trim().slice(0,18);save();render()}
-}
-function petCard(){
-  const P=getPet(),T=day(),done=hdone(T),mood=P.en<30?'sleep':(done>0||P.hp>75?'happy':'idle'),need=P.lvl*100;
-  return `<div class="card" style="padding:14px">
-    <div class="pet-card" style="border:0;box-shadow:none;margin:0;padding:0">
-      <div id="petStage" class="pet-stage ${petAnim?'bounce':''}" onclick="petAct('pet')">
-        ${petSVG(P.type,mood)}
-        ${petPop?`<span class="pet-pop">${petPop}</span>`:''}
-      </div>
-      <div style="flex:1;min-width:0">
-        <div class="row" style="gap:6px">
-          <b onclick="petRename()" style="cursor:pointer;font-size:16px">${esc(P.name)}</b>
-          <span class="badge-pill" onclick="petCycle()" style="cursor:pointer">Lv.${P.lvl} · switch</span>
-        </div>
-        <div class="mute" style="font-size:12.5px;margin-top:2px">${esc(P.msg||(done>0?'Proud of your progress today!':'Tap me to say hi!'))}</div>
-        <div class="pet-stats">
-          <div class="pet-stat"><span class="mute" style="font-size:11px">Mood ${P.hp}%</span>${bar(P.hp/100)}</div>
-          <div class="pet-stat"><span class="mute" style="font-size:11px">Energy ${P.en}%</span>${bar(P.en/100)}</div>
-          <div class="pet-stat"><span class="mute" style="font-size:11px">XP</span>${bar(P.xp/need)}</div>
-        </div>
-      </div>
-    </div>
-    <div class="pet-acts">
-      <button class="btn alt" onclick="petAct('feed')">Feed</button>
-      <button class="btn alt" onclick="petAct('play')">Play</button>
-      <button class="btn alt" onclick="petAct('rest')">Rest</button>
-    </div>
-  </div>`;
-}
-function home(){const u=ui().home,on=k=>u[k]!==0;return greet()+(!S.name&&!S.nameSkip?welcome():'')+(on('pet')?petCard():'')+((shs||hq)?searchBox():'')+(on('dash')?dash():'')+cycleCard()+(u.journal!==0?todayJ():'')+(on('todo')?todo():'')+(on('cal')?calendar():'')+(on('routine')?routine():'')+(on('wotd')?wotd():'')}
+function home(){const u=ui().home,on=k=>u[k]!==0;return greet()+(!S.name&&!S.nameSkip?welcome():'')+((shs||hq)?searchBox():'')+(on('dash')?dash():'')+cycleCard()+(u.journal!==0?todayJ():'')+(on('todo')?todo():'')+(on('cal')?calendar():'')+(on('routine')?routine():'')+(on('wotd')?wotd():'')}
+
 function remCard(){const R=S.rem||[],pre=[['Drink water','10:00'],['Study time','18:00'],['Write your journal','21:30'],['Daily routine','07:00']];return `<div class="card"><b>${ICO('bell')} Reminders</b><div class="mute" style="margin:4px 0 8px">Browser notifications appear while the app is open.</div>${R.map((r,i)=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" ${r.on===false?'':'checked'} onchange="remTog(${i},this.checked)"><span><b>${r.t}</b> ${esc(r.n)}</span></label><button class="btn bad" onclick="remDel(${i})">✕</button></div>`).join('')}<div class="g"><input id="rm_t" type="time" value="09:00" style="width:125px"><input id="rm_n" placeholder="Remind me to…"><button class="btn" onclick="remAdd()">Add</button></div><div class="g" style="flex-wrap:wrap">${pre.map(p=>`<button class="btn alt" style="padding:6px 10px;font-size:12.5px" onclick="remPre('${p[0]}','${p[1]}')">＋ ${p[0]}</button>`).join('')}</div></div>`}
 function remNeed(){if(window.Notification&&Notification.permission==='default')try{Notification.requestPermission()}catch(e){}}
 function remAdd(){const t=document.getElementById('rm_t').value,n=document.getElementById('rm_n').value.trim();if(t&&n){(S.rem=S.rem||[]).push({t,n,on:true});remNeed();save();render()}}
