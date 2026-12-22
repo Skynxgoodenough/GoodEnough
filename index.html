@@ -46,9 +46,6 @@ input[type=color]{width:44px;height:36px;padding:2px;min-height:36px}
 .cal button{aspect-ratio:1;border:0;border-radius:10px;background:color-mix(in srgb,var(--ink) 4%,var(--card));color:var(--ink);font:inherit;font-size:13px;padding:0;cursor:pointer}
 .cal .sel{outline:2px solid var(--acc);outline-offset:-2px;background:var(--acc2)!important;color:var(--acc)}
 .cal .t{font-weight:700;color:var(--acc)}
-.chart{display:flex;gap:5px;align-items:flex-end;height:100px;margin-top:10px}
-.chart div{flex:1;text-align:center;font-size:11px;color:var(--mute)}
-.chart i{display:block;background:var(--acc);border-radius:4px 4px 0 0;min-height:3px;margin-bottom:3px}
 .dots{display:flex;gap:5px;align-items:center}.dots b{width:9px;height:9px;border-radius:50%;background:var(--line)}.dots b.on{background:var(--acc)}
 .sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);padding:0;cursor:pointer}
 .flash{text-align:center;padding:36px 14px;min-height:175px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -72,13 +69,6 @@ input[type=color]{width:44px;height:36px;padding:2px;min-height:36px}
 /* Periodic Table */
 .pt{display:grid;grid-template-columns:repeat(18,34px);grid-auto-rows:34px;gap:2px;min-width:max-content}
 .el{width:34px;height:34px;border:0;border-radius:6px;font:600 12px system-ui;color:#111;cursor:pointer;padding:0}
-/* Journal Canvas */
-.pgw{margin-top:10px;perspective:1000px}
-.pg{position:relative;width:100%;aspect-ratio:3/4;background:#fffdf5 repeating-linear-gradient(transparent 0 27px,#c9d6e6 27px 28px);background-position:0 8px;border-radius:4px 12px 12px 4px;box-shadow:0 2px 12px #0002,inset 8px 0 10px -8px #0004;border-left:3px double #e9a6a6;color:#222;overflow:hidden}
-.ti{position:absolute;min-width:40px;max-width:72%;font:19px/28px 'Segoe Print','Bradley Hand','Noto Sans Bengali',cursive;white-space:pre-wrap;outline:none;padding:0 2px;word-break:break-word}
-#cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}#cv.on{pointer-events:auto}
-.books{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.bk{border-radius:14px;padding:13px 12px 13px 17px;color:#fff;min-height:150px;display:flex;flex-direction:column;justify-content:space-between;position:relative}
 /* Header & Nav */
 .ge-header{padding:6px 2px 18px}
 .ge-brandline{display:flex;justify-content:space-between;align-items:center}
@@ -92,8 +82,6 @@ input[type=color]{width:44px;height:36px;padding:2px;min-height:36px}
 .ge-focus-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .ge-eyebrow{font-size:10px;font-weight:750;letter-spacing:1.2px;color:var(--mute);text-transform:uppercase}
 .ge-focus-title{font:600 22px/1.2 var(--hf,'Fraunces',Georgia,serif);margin-top:6px}
-.ge-sectionhead{display:flex;align-items:end;justify-content:space-between;gap:8px;margin:20px 2px 10px}
-.ge-textbtn{border:0;background:transparent;color:var(--acc);font-size:12px;font-weight:700;padding:4px 0;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .ge-statgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:14px}
 .ge-stat{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:13px;text-align:left;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;cursor:pointer}
 .ge-stat-icon{color:var(--acc);grid-column:1/-1;margin-bottom:4px;display:inline-flex}
@@ -122,7 +110,6 @@ input[type=color]{width:44px;height:36px;padding:2px;min-height:36px}
 .tgl span:before{content:"";position:absolute;width:19px;height:19px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
 .tgl input:checked+span{background:var(--acc)}
 .tgl input:checked+span:before{transform:translateX(19px)}
-#fo{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center}#fo:empty{display:none}
 .sym-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
 .sym-btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 0;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .sym-btn.on{border-color:var(--acc);background:var(--acc2);color:var(--acc)}
@@ -130,7 +117,6 @@ input[type=color]{width:44px;height:36px;padding:2px;min-height:36px}
 </head>
 <body>
 <div id="v"></div>
-<div id="fo"></div>
 <div id="sheet"></div>
 <div id="toast"></div>
 <button class="fab" id="fab" aria-label="Quick add" onclick="openSheet('quick')"></button>
@@ -238,14 +224,14 @@ function theme(){
  m&&m!=='auto'?r.dataset.theme=m:r.removeAttribute('data-theme');
 }
 
-/* Modules */
-let tab='home',mo=false,shv=null,qm=null,shs=false,hq='',pend=null;
+/* State */
+let tab='home',mo=false,shv=null,shs=false,hq='';
 let hv='today',hm=0,hf='all',edit=false,adding=false,newSym='water';
-let vsub='learn',flip=false,quiz=null,wq='';
-let sv='cal',sc=0,ss=day(),subMore=false,subDate=day(),smode='pomo';
+let vsub='learn',flip=false;
+let sv='cal',sc=0,subMore=false,subDate=day(),smode='pomo';
 let chv='table',chs='',chm='cat',cz=null,cqz=null,cc=0,cv=[],chf='',ceq='',nmg='el',nmq='';
-let dc=null,jdt=day(),pi=0,md='text',pc='#1f2328',wr=false,ts=-1,hist=[],rdo=[],unl=false,pinErr=false;
-let cdsel=day(),cmo=0,lg='money',lm=0,cm=0,sel=day(),ir=30;
+let jdt=day(),unl=false,pinErr=false;
+let cdsel=day(),cmo=0,lg='money',cm=0,sel=day();
 
 const ALL=[
  {id:'home',n:'Home',i:'home',r:home},
@@ -269,7 +255,7 @@ const smin=(d,id)=>((S.sl||{})[d]||{})[id]||0,stot=d=>Object.values((S.sl||{})[d
 const hm_=m=>m>=60?Math.floor(m/60)+'h '+Math.round(m%60)+'m':Math.round(m)+'m';
 function slog(id,m,d){d=d||day();S.sl=S.sl||{};const o=S.sl[d]||(S.sl[d]={});o[id]=Math.max(0,Math.round(((o[id]||0)+m)*10)/10)}
 function sset(id,m,d){d=d||day();S.sl=S.sl||{};const o=S.sl[d]||(S.sl[d]={});if(m>0)o[id]=Math.round(m*10)/10;else delete o[id]}
-function jWritten(d){const p=((S.pg||{}).daily||[]).find(x=>x.d===d);return !!(p&&(p.t.length||(p.k||[]).length))||!!((S.jr||{})[d]&&S.jr[d].t)}
+function jWritten(d){return !!((S.jr||{})[d]&&S.jr[d].t)}
 function todayScore(){const T=day(),hs=S.habits.filter(h=>sched(h,T)),k=hs.filter(h=>hDone(h,T)).length,sb=stot(T),tg=subs().reduce((a,s)=>a+(s.tg||0),0),pts=[hs.length?k/hs.length:null,L(T).l/S.goal,tg?sb/tg:null,jWritten(T)?1:0].filter(x=>x!=null);return pts.reduce((a,x)=>a+Math.min(1,x),0)/(pts.length||1)}
 
 function greet(){
@@ -306,7 +292,7 @@ function home(){
 }
 function planner(){return `<h1>Planner</h1>`+todo()+calendar()}
 
-/* ===== Habits Tab (Redesigned + Inspired Monthly Matrix) ===== */
+/* ===== Habits Tab ===== */
 function hput(id,v){const h=S.habits.find(x=>x.id===id),t=day();S.amt=S.amt||{};const o=S.amt[t]||(S.amt[t]={});o[id]=Math.max(0,v);const l=S.hlog[t]||(S.hlog[t]=[]),i=l.indexOf(id),ok=o[id]>=h.tg;if(ok&&i<0)l.push(id);if(!ok&&i>=0)l.splice(i,1)}
 function hadj(id,s){const h=S.habits.find(x=>x.id===id);hput(id,Math.round((amt(day(),id)+s*(h.st||1))*100)/100)}
 function hdTog(id,d){const l=S.hlog[d]||(S.hlog[d]=[]),i=l.indexOf(id);i<0?l.push(id):l.splice(i,1);save();render()}
@@ -364,7 +350,7 @@ function hmonth(){
  <div class="mht-banner">SMALL STEPS. LASTING CHANGE.</div>`;
 }
 
-/* ===== Study Tab (Timer + Month + Simplified Editable Subjects Log) ===== */
+/* ===== Study Tab ===== */
 function fmtMs(ms){const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x}
 const el_=m=>m.acc+(m.st?Date.now()-m.st:0),left_=m=>m.mode==='sw'?el_(m):m.dur*60000-el_(m);
 setInterval(()=>{const m=S.tm;if(!m||!m.mode)return;const t=fmtMs(left_(m)),a=$('#tmv');if(a)a.textContent=t},1000);
@@ -392,7 +378,7 @@ function study(){
  <div class="card"><b>Today · ${hm_(stot(T))}</b>${sb.map(s=>`<div class="row mute" style="margin-top:6px"><span>${esc(s.n)}</span><span>${hm_(smin(T,s.id))}</span></div>${bar(smin(T,s.id)/(s.tg||60))}`).join('')}</div>`;
 }
 
-/* ===== Chemistry Tab (4 Sub-tabs ONLY: Table, Quiz, Calc, Names + Expanded Dictionary) ===== */
+/* ===== Chemistry Tab (4 Sub-tabs ONLY: Table, Quiz, Calc, Names) ===== */
 const EDATA="H:Hydrogen:1.008:n:2.2;He:Helium:4.0026:g:0;Li:Lithium:6.94:a:.98;Be:Beryllium:9.012:e:1.57;B:Boron:10.81:m:2.04;C:Carbon:12.011:n:2.55;N:Nitrogen:14.007:n:3.04;O:Oxygen:15.999:n:3.44;F:Fluorine:18.998:h:3.98;Ne:Neon:20.18:g:0;Na:Sodium:22.99:a:.93;Mg:Magnesium:24.305:e:1.31;Al:Aluminium:26.982:p:1.61;Si:Silicon:28.085:m:1.9;P:Phosphorus:30.974:n:2.19;S:Sulfur:32.06:n:2.58;Cl:Chlorine:35.45:h:3.16;Ar:Argon:39.948:g:0;K:Potassium:39.098:a:.82;Ca:Calcium:40.078:e:1;Sc:Scandium:44.956:t:1.36;Ti:Titanium:47.867:t:1.54;V:Vanadium:50.942:t:1.63;Cr:Chromium:51.996:t:1.66;Mn:Manganese:54.938:t:1.55;Fe:Iron:55.845:t:1.83;Co:Cobalt:58.933:t:1.88;Ni:Nickel:58.693:t:1.91;Cu:Copper:63.546:t:1.9;Zn:Zinc:65.38:t:1.65;Ga:Gallium:69.723:p:1.81;Ge:Germanium:72.63:m:2.01;As:Arsenic:74.922:m:2.18;Se:Selenium:78.971:n:2.55;Br:Bromine:79.904:h:2.96;Kr:Krypton:83.798:g:3;Rb:Rubidium:85.468:a:.82;Sr:Strontium:87.62:e:.95;Y:Yttrium:88.906:t:1.22;Zr:Zirconium:91.224:t:1.33;Nb:Niobium:92.906:t:1.6;Mo:Molybdenum:95.95:t:2.16;Tc:Technetium:98:t:1.9;Ru:Ruthenium:101.07:t:2.2;Rh:Rhodium:102.91:t:2.28;Pd:Palladium:106.42:t:2.2;Ag:Silver:107.87:t:1.93;Cd:Cadmium:112.41:t:1.69;In:Indium:114.82:p:1.78;Sn:Tin:118.71:p:1.96;Sb:Antimony:121.76:m:2.05;Te:Tellurium:127.6:m:2.1;I:Iodine:126.9:h:2.66;Xe:Xenon:131.29:g:2.6;Cs:Caesium:132.91:a:.79;Ba:Barium:137.33:e:.89;La:Lanthanum:138.91:l:1.1;Ce:Cerium:140.12:l:1.12;Pr:Praseodymium:140.91:l:1.13;Nd:Neodymium:144.24:l:1.14;Pm:Promethium:145:l:1.13;Sm:Samarium:150.36:l:1.17;Eu:Europium:151.96:l:1.2;Gd:Gadolinium:157.25:l:1.2;Tb:Terbium:158.93:l:1.1;Dy:Dysprosium:162.5:l:1.22;Ho:Holmium:164.93:l:1.23;Er:Erbium:167.26:l:1.24;Tm:Thulium:168.93:l:1.25;Yb:Ytterbium:173.05:l:1.1;Lu:Lutetium:174.97:l:1.27;Hf:Hafnium:178.49:t:1.3;Ta:Tantalum:180.95:t:1.5;W:Tungsten:183.84:t:2.36;Re:Rhenium:186.21:t:1.9;Os:Osmium:190.23:t:2.2;Ir:Iridium:192.22:t:2.2;Pt:Platinum:195.08:t:2.28;Au:Gold:196.97:t:2.54;Hg:Mercury:200.59:t:2;Tl:Thallium:204.38:p:1.62;Pb:Lead:207.2:p:2.33;Bi:Bismuth:208.98:p:2.02;Po:Polonium:209:m:2;At:Astatine:210:h:2.2;Rn:Radon:222:g:0;Fr:Francium:223:a:.7;Ra:Radium:226:e:.9;Ac:Actinium:227:c:1.1;Th:Thorium:232.04:c:1.3;Pa:Protactinium:231.04:c:1.5;U:Uranium:238.03:c:1.38;Np:Neptunium:237:c:1.36;Pu:Plutonium:244:c:1.28;Am:Americium:243:c:1.3;Cm:Curium:247:c:1.3;Bk:Berkelium:247:c:1.3;Cf:Californium:251:c:1.3;Es:Einsteinium:252:c:1.3;Fm:Fermium:257:c:1.3;Md:Mendelevium:258:c:1.3;No:Nobelium:259:c:1.3;Lr:Lawrencium:266:c:1.3;Rf:Rutherfordium:267:t:0;Db:Dubnium:268:t:0;Sg:Seaborgium:269:t:0;Bh:Bohrium:270:t:0;Hs:Hassium:277:t:0;Mt:Meitnerium:278:t:0;Ds:Darmstadtium:281:t:0;Rg:Roentgenium:282:t:0;Cn:Copernicium:285:t:0;Nh:Nihonium:286:p:0;Fl:Flerovium:289:p:0;Mc:Moscovium:290:p:0;Lv:Livermorium:293:p:0;Ts:Tennessine:294:h:0;Og:Oganesson:294:g:0";
 const EL=EDATA.split(';').map((r,i)=>{const p=r.split(':');return{z:i+1,s:p[0],n:p[1],m:+p[2],c:p[3],e:+p[4]}});
 const BNE="হাইড্রোজেন;হিলিয়াম;লিথিয়াম;বেরিলিয়াম;বোরন;কার্বন;নাইট্রোজেন;অক্সিজেন;ফ্লুরিন;নিয়ন;সোডিয়াম;ম্যাগনেসিয়াম;অ্যালুমিনিয়াম;সিলিকন;ফসফরাস;সালফার (গন্ধক);ক্লোরিন;আর্গন;পটাসিয়াম;ক্যালসিয়াম;স্ক্যান্ডিয়াম;টাইটানিয়াম;ভ্যানাডিয়াম;ক্রোমিয়াম;ম্যাঙ্গানিজ;আয়রন (লোহা);কোবাল্ট;নিকেল;কপার (তামা);জিঙ্ক (দস্তা);গ্যালিয়াম;জার্মেনিয়াম;আর্সেনিক;সেলেনিয়াম;ব্রোমিন;ক্রিপটন;রুবিডিয়াম;স্ট্রনশিয়াম;ইট্রিয়াম;জিরকোনিয়াম;নায়োবিয়াম;মলিবডেনাম;টেকনেশিয়াম;রুথেনিয়াম;রোডিয়াম;প্যালাডিয়াম;সিলভার (রুপা);ক্যাডমিয়াম;ইন্ডিয়াম;টিন (রাং);অ্যান্টিমনি;টেলুরিয়াম;আয়োডিন;জেনন;সিজিয়াম;বেরিয়াম;ল্যান্থানাম;সেরিয়াম;প্রাসিওডিমিয়াম;নিওডিমিয়াম;প্রমিথিয়াম;সামারিয়াম;ইউরোপিয়াম;গ্যাডোলিনিয়াম;টারবিয়াম;ডিসপ্রোসিয়াম;হলমিয়াম;এরবিয়াম;থুলিয়াম;ইটারবিয়াম;লুটেশিয়াম;হাফনিয়াম;ট্যানটালাম;টাংস্টেন;রেনিয়াম;অসমিয়াম;ইরিডিয়াম;প্ল্যাটিনাম;গোল্ড (সোনা);মার্কারি (পারদ);থ্যালিয়াম;লেড (সীসা);বিসমাথ;পোলোনিয়াম;অ্যাস্টাটিন;রেডন;ফ্রান্সিয়াম;রেডিয়াম;অ্যাক্টিনিয়াম;থোরিয়াম;প্রোটোঅ্যাক্টিনিয়াম;ইউরেনিয়াম;নেপচুনিয়াম;প্লুটোনিয়াম;অ্যামেরিসিয়াম;কুরিয়াম;বার্কেলিয়াম;ক্যালিফোর্নিয়াম;আইনস্টাইনিয়াম;ফার্মিয়াম;মেন্ডেলেভিয়াম;নোবেলিয়াম;লরেন্সিয়াম;রাদারফোর্ডিয়াম;ডুবনিয়াম;সিবোর্গিয়াম;বোহরিয়াম;হ্যাসিয়াম;মাইটনেরিয়াম;ডার্মস্টাডটিয়াম;রনটজেনিয়াম;কোপার্নিসিয়াম;নিহোনিয়াম;ফ্লেরোভিয়াম;মস্কোভিয়াম;লিভারমোরিয়াম;টেনেসিন;ওগানেসন".split(';');
@@ -491,8 +477,8 @@ function settings(){
 }
 
 /* Quick Add Sheet & Habit Detail Sheet */
-function openSheet(k,a){shv={k,a};qm=null;renderSheet()}
-function closeSheet(){shv=null;qm=null;renderSheet()}
+function openSheet(k,a){shv={k,a};renderSheet()}
+function closeSheet(){shv=null;renderSheet()}
 function renderSheet(){
  const e=$('#sheet');if(!e)return;if(!shv){e.innerHTML='';return}
  if(shv.k==='habit'){
