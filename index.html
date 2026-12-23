@@ -247,6 +247,11 @@ textarea{resize:vertical;line-height:1.55}
 }
 .el small{font-size:7px;opacity:.7;font-weight:500}
 
+/* ===== Logs ===== */
+.lgf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.lgf input[type=date]{-webkit-appearance:none;appearance:none}
+.lgr{padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+
 /* ===== Vocab & Quiz ===== */
 .flash{text-align:center;padding:34px 16px;min-height:185px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
 .big{font-size:30px;font-weight:600}
@@ -472,13 +477,21 @@ const PAL=['#557765','#3b82f6','#d97706','#ec4899','#0891b2','#7c3aed','#dc2626'
 const INT=[0,1,3,7,14,30];
 const PRE=[['Sage','#f5f4ef','#fffefa','#20251f','#557765'],['Midnight','#0f1115','#181b22','#e8e8ec','#8b9cff'],['Rose','#fbf3f3','#ffffff','#2b2024','#c0516a'],['Sand','#f5efe6','#fffaf2','#2a2118','#b4632f'],['Ocean','#eef4f7','#ffffff','#14232b','#1d6fa5'],['Mono','#f2f2f2','#ffffff','#111111','#111111']];
 
-let S,svT=null,undoSnap=null,tq=null;
+let S,svT=null,undoSnap=null,tq=null,noWrite=false;
+const day0=()=>new Date().toLocaleDateString('en-CA');
 function load(){
-  try{
-    const raw=localStorage.getItem(K),sd=localStorage.getItem('dh.snapday'),td=new Date().toLocaleDateString('en-CA');
-    if(raw&&sd!==td){localStorage.setItem('dh.snap',raw);localStorage.setItem('dh.snapday',td)}
-    if(raw)S=JSON.parse(raw);
-  }catch(e){}
+  // Read the saved data FIRST: a failing snapshot write (full storage) must never stop it loading.
+  let raw=null;
+  try{raw=localStorage.getItem(K)}catch(e){}
+  if(raw){
+    try{S=JSON.parse(raw)}catch(e){S=null}
+    if(S&&S.words){
+      try{const td=day0();if(localStorage.getItem('dh.snapday')!==td){localStorage.setItem('dh.snap',raw);localStorage.setItem('dh.snapday',td)}}catch(e){}
+    }else{
+      // Unreadable data: keep a copy before starting fresh; if that fails, never overwrite it.
+      try{localStorage.setItem(K+'.corrupt',raw)}catch(e){noWrite=true}
+    }
+  }
   if(!S||!S.words){
     S={
       name:'',gender:'',tz:'',
@@ -496,7 +509,16 @@ function load(){
   S.habits.forEach(h=>{if(!ICONS[h.e])h.e='star'});
   if(!S.p2){PACK2.split(';').forEach(x=>{const p=x.split('|');addW(p[0],p[1],'Daily')});S.p2=1;save()}
 }
-function flush(){clearTimeout(svT);svT=null;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function flush(){
+  clearTimeout(svT);svT=null;
+  if(noWrite){toast('Not saved: old data is unreadable and storage is full');return false}
+  const j=JSON.stringify(S);
+  try{localStorage.setItem(K,j);return true}catch(e){}
+  // Storage full: drop the older daily snapshot so the current data fits.
+  try{localStorage.removeItem('dh.snap');localStorage.setItem(K,j);return true}catch(e){}
+  toast('Could not save: storage is full or blocked. Back up in Settings.');
+  return false;
+}
 function save(){if(!svT)svT=setTimeout(flush,250)}
 addEventListener('pagehide',flush);addEventListener('beforeunload',flush);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
@@ -578,6 +600,7 @@ let sv='timer',sc=0,ss=day(),smode='pomo',subMgr=false,wl=null;
 let chv='table',chm='cat',chs='',cz=null,cqz=null,chf='',ceq='',cc=0,cv=[],nmg='el',nmq='';
 let dc=null,wr=false,jdt=day(),pi=0,md='text',pc='#20251f',ps=2.2,tz=19,ts=-1,hist=[],rdo=[],bm=null,rn=null,adn=false,unl=false,pinErr=false;
 let ir=30,lg='money',lm=0,gadd=false,radd=false,cmo=0,cdsel=day(),snq=false;
+let bt='',bc='',bres='',wn=60,le=null,ll=10,lr=30;
 
 function ui(){
   const u=S.ui||(S.ui={order:[],hide:{},names:{},home:{}});
@@ -1062,9 +1085,116 @@ function cySym(k){S.cd=S.cd||{};const o=S.cd[cdsel]=S.cd[cdsel]||{},a=o.sy=o.sy|
    9. VOCAB TAB
    ===================================================================== */
 const W=id=>S.words.find(w=>w.id===id);
-function addW(en,bn,cat,ex){if(en&&bn&&!S.words.some(w=>w.en.toLowerCase()===en.toLowerCase()))S.words.push({id:'u'+Date.now()+Math.random().toString(36).slice(2,6),en,bn,cat:cat||'',ex:ex||''})}
+const wKey=s=>String(s).normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+const newWordId=()=>'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+// Returns 'ok', 'dup' or 'missing'
+function addW(en,bn,cat,ex){
+  en=String(en||'').trim();bn=String(bn||'').trim();
+  if(!en||!bn)return 'missing';
+  const k=wKey(en);
+  if(S.words.some(w=>wKey(w.en)===k))return 'dup';
+  S.words.push({id:newWordId(),en,bn,cat:cat||'',ex:ex||''});
+  return 'ok';
+}
+const addMsg=(r,en)=>r==='ok'?'Added “'+en+'”':r==='dup'?'“'+en+'” is already in your words':'Enter both English and বাংলা';
+function wbAdd(p,sheet){
+  const g=id=>{const e=$('#'+id);return e?e.value.trim():''};
+  const en=g(p+'en'),r=addW(en,g(p+'bn'),g(p+'c'),g(p+'x'));
+  if(r==='ok'){save();if(sheet)closeSheet();render()}
+  toast(addMsg(r,en));
+}
+function wbPack(){let n=0;PACK.split(';').forEach(x=>{const p=x.split('|');if(addW(p[0],p[1],'Pack 1')==='ok')n++});save();render();toast(n?n+' words added':'Pack already added')}
+
+/* ----- Bulk import ----- */
+const BN_RE=/[\u0980-\u09FF]/;
+// Splits on one separator, honouring "quoted, fields"
+function wbSplit(line,sep){
+  const out=[];let cur='',q=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(q){if(c==='"'){if(line[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"'&&!cur.trim()){q=true;cur=''}
+    else if(line.startsWith(sep,i)){out.push(cur);cur='';i+=sep.length-1}
+    else cur+=c;
+  }
+  out.push(cur);return out.map(x=>x.trim());
+}
+function wbLine(line){
+  line=line.replace(/^\s*(?:[-*•]\s+|[0-9০-৯]+\s*[.)]\s+)/,'').trim();
+  let sep=line.includes('\t')?'\t':line.includes('|')?'|':'';
+  if(!sep){ // earliest separator wins, so "a - x, y" keeps the comma inside the meaning
+    const bare=line.replace(/"(?:[^"]|"")*"/g,m=>'_'.repeat(m.length)),m=bare.match(/\s[-–—]\s|[=:;,—–]/);
+    if(m)sep=m[0];
+  }
+  let p;
+  if(sep){
+    p=wbSplit(line,sep);
+    // "happy, খুশি, আনন্দিত": extra Bangla pieces belong to the meaning, not the example
+    if(sep===','||sep===';')while(p.length>2&&BN_RE.test(p[1])&&BN_RE.test(p[2])&&!line.includes('"'))p.splice(1,2,p[1]+', '+p[2]);
+  }else{const m=line.match(/^([^\u0980-\u09FF]+?)\s+([\u0980-\u09FF].*)$/);p=m?[m[1].trim(),m[2].trim()]:[line]}
+  let [en,bn,ex,cat]=p;
+  if(en&&bn&&BN_RE.test(en)&&!BN_RE.test(bn))[en,bn]=[bn,en];
+  return{en:en||'',bn:bn||'',ex:ex||'',cat:cat||''};
+}
+function wbParse(text,defCat){
+  const have=new Set(S.words.map(w=>wKey(w.en))),add=[],bad=[];let dup=0;
+  String(text).replace(/^\uFEFF/,'').split(/\r\n?|\n/).forEach(line=>{
+    if(!line.trim())return;
+    const w=wbLine(line);
+    if(/^(english|word|en)$/i.test(w.en)&&/^(bangla|bengali|bn|meaning|বাংলা|অর্থ)$/i.test(w.bn))return;
+    if(!w.en||!w.bn){bad.push(line);return}
+    const k=wKey(w.en);
+    if(have.has(k)){dup++;return}
+    have.add(k);add.push({en:w.en,bn:w.bn,ex:w.ex,cat:w.cat||defCat||''});
+  });
+  return{add,bad,dup};
+}
+function wbPreview(){
+  const e=$('#bprev');if(!e)return;
+  if(!bt.trim()){e.textContent=bres;return}
+  const r=wbParse(bt,bc);
+  e.innerHTML=`<b>${r.add.length} new</b> · ${r.dup} duplicates · ${r.bad.length} unreadable`+
+    r.add.slice(0,3).map(w=>`<div>${esc(w.en)} → ${esc(w.bn)}</div>`).join('')+
+    (r.bad.length?`<div style="color:var(--bad)">Check: ${r.bad.slice(0,5).map(esc).join(' / ')}</div>`:'');
+}
+function wbImport(){
+  const r=wbParse(bt,bc.trim());
+  if(!r.add.length){toast(bt.trim()?'No new words found':'Paste words or choose a file first');return}
+  const snap=JSON.stringify(S),old=S.words;
+  S.words=old.concat(r.add.map(w=>({id:newWordId(),...w})));
+  if(!flush()){S.words=old;return} // nothing imported; the pasted text stays in the box
+  undoSnap=snap;
+  bres=`Imported ${r.add.length} words. Skipped ${r.dup} duplicates.`+(r.bad.length?` ${r.bad.length} unreadable lines are left in the box.`:'');
+  bt=r.bad.join('\n');wq='';wn=60;
+  render();toast('Imported '+r.add.length+' words',true);
+}
+function wbDecode(buf){
+  const b=new Uint8Array(buf),enc=b[0]===255&&b[1]===254?'utf-16le':b[0]===254&&b[1]===255?'utf-16be':'utf-8';
+  return new TextDecoder(enc).decode(buf);
+}
+function wbJson(text){
+  const x=JSON.parse(text),a=Array.isArray(x)?x:x.words;
+  const c=v=>String(v==null?'':v).replace(/[\t\r\n]+/g,' ');
+  return a.map(w=>(Array.isArray(w)?w:[w.en,w.bn,w.ex,w.cat]).map(c).join('\t')).join('\n');
+}
+async function wbFiles(inp){
+  const files=[...inp.files];inp.value='';
+  const got=[],fail=[];
+  for(const f of files){
+    try{
+      if(/\.(xlsx?|docx?|pdf)$/i.test(f.name))throw 0;
+      let t=wbDecode(await f.arrayBuffer());
+      if(t.includes('\uFFFD')||t.includes('\0'))throw 0;
+      if(/\.json$/i.test(f.name))t=wbJson(t);
+      got.push(t.replace(/^\uFEFF/,''));
+    }catch(e){fail.push(f.name)}
+  }
+  if(got.length)bt=[bt,...got].filter(x=>x.trim()).join('\n');
+  bres='';render();
+  if(fail.length)toast('Could not read '+fail.join(', ')+'. Use UTF-8 .txt, .csv or .json');
+}
 function queue(){const t=day(),due=S.words.filter(w=>S.prog[w.id]&&S.prog[w.id].next<=t),fresh=S.words.filter(w=>!S.prog[w.id]&&(!S.cat||(w.cat||'General')===S.cat)).slice(0,Math.max(0,S.goal-L(t).l));return due.concat(fresh).sort((a,b)=>defer.indexOf(a.id)-defer.indexOf(b.id))}
-function newQ(){if(S.words.length<4){quiz=null;return}const sh=a=>a.slice().sort(()=>Math.random()-.5),hd=S.words.filter(w=>(S.hard||{})[w.id]),t=(hd.length&&Math.random()<.5?sh(hd):sh(S.words))[0];quiz={t:t.id,o:sh([t,...sh(S.words.filter(x=>x!==t)).slice(0,3)]).map(x=>x.id),a:null}}
+function newQ(){if(S.words.length<4){quiz=null;return}const sh=a=>a.slice().sort(()=>Math.random()-.5),hd=S.words.filter(w=>(S.hard||{})[w.id]),t=(hd.length&&Math.random()<.5?sh(hd):sh(S.words))[0];quiz={t:t.id,o:sh([t,...sh(S.words.filter(x=>x!==t&&x.bn!==t.bn)).slice(0,3)]).map(x=>x.id),a:null}}
 function markW(ok,id){const w=id?W(id):queue()[0];if(!w)return;const t=day(),p=S.prog[w.id];if(!p)L(t).l++;const box=ok?Math.min((p?p.box:0)+1,5):0,d=new Date();d.setDate(d.getDate()+INT[box]);S.prog[w.id]={box,next:ok?day(d):t};if(!ok){defer=defer.filter(x=>x!==w.id);defer.push(w.id)}flip=false;hap(8);save();render()}
 function sayWord(id){const w=W(id);if(w&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(w.en);u.lang='en-US';speechSynthesis.speak(u)}}
 function vocabTab(){
@@ -1088,9 +1218,18 @@ function vocabTab(){
     return tb+`<div class="card"><b>${seen.length} of ${tot} learned</b>${bar(tot?seen.length/tot:0)}<div class="mute">${ms.length} mastered · ${ln.length} learning</div>${svgBars(ds.map(d=>(S.log[d]||{}).l||0),'var(--acc)',64,ds.map(d=>d.slice(8)))}</div>`+
       `<div class="card"><b>Mastered</b><div class="chips">${ms.map(w=>`<span class="chip">${esc(w.en)}</span>`).join('')||'<span class="mute">None yet</span>'}</div></div>`;
   }
-  return tb+`<div class="card"><b>Add word</b><div class="g"><input id="ne" placeholder="English"><input id="nb" placeholder="বাংলা"></div><div class="g"><input id="nx" placeholder="Example (optional)"><input id="nc" placeholder="Category"></div><div class="g"><button class="btn sm" onclick="addW($('#ne').value.trim(),$('#nb').value.trim(),$('#nc').value.trim(),$('#nx').value.trim());save();render()">Add word</button><button class="btn alt sm" onclick="PACK.split(';').forEach(x=>{const p=x.split('|');addW(p[0],p[1],'Pack 1')});save();render()">+40 pack</button></div></div>
-    <input placeholder="Search words..." value="${esc(wq)}" onchange="wq=this.value.trim().toLowerCase();render()" style="margin-bottom:10px">`+
-    S.words.slice().reverse().filter(w=>!wq||(w.en+w.bn+(w.cat||'')).toLowerCase().includes(wq)).slice(0,60).map(w=>`<div class="card row" style="padding:10px 14px"><span><b>${esc(w.en)}</b> · ${esc(w.bn)}</span><button class="btn bad sm" onclick="saveUndo('Word deleted');S.words=S.words.filter(x=>x.id!=='${w.id}');delete S.prog['${w.id}'];save();render()">${ico('trash',14)}</button></div>`).join('');
+  const list=S.words.slice().reverse().filter(w=>!wq||(w.en+w.bn+(w.cat||'')).toLowerCase().includes(wq));
+  setTimeout(wbPreview,0);
+  return tb+`<div class="card"><b>Add word</b><div class="g"><input id="ne" placeholder="English"><input id="nb" placeholder="বাংলা"></div><div class="g"><input id="nx" placeholder="Example (optional)" onkeydown="if(event.key==='Enter')wbAdd('n')"><input id="nc" placeholder="Category"></div><div class="g"><button class="btn sm" onclick="wbAdd('n')">Add word</button><button class="btn alt sm" onclick="wbPack()">+40 pack</button></div></div>
+    <div class="card"><b>Add many words</b><p class="mute">One word per line: <b>english - বাংলা</b>. Also works with comma, tab, = : ; or |. Optional: example, then category.</p>
+      <textarea id="bulk" rows="6" autocapitalize="off" spellcheck="false" placeholder="apple - আপেল&#10;river, নদী&#10;brave | সাহসী | A brave child | Daily" oninput="bt=this.value;bres='';wbPreview()">${esc(bt)}</textarea>
+      <div class="g"><input id="bcat" placeholder="Category for these words (optional)" value="${esc(bc)}" oninput="bc=this.value"></div>
+      <div class="g wrap"><button class="btn sm" onclick="wbImport()">${ico('upload',14)} Import words</button><label class="btn alt sm">Choose files<input type="file" multiple accept=".txt,.csv,.tsv,.json,text/*" style="display:none" onchange="wbFiles(this)"></label><button class="btn alt sm" onclick="bt='';bres='';render()">Clear</button></div>
+      <div id="bprev" class="mute" style="margin-top:8px;overflow-wrap:anywhere" aria-live="polite"></div></div>
+    <input placeholder="Search words..." value="${esc(wq)}" onchange="wq=this.value.trim().toLowerCase();wn=60;render()" style="margin-bottom:10px">
+    <div class="mute" style="margin-bottom:8px">Showing ${Math.min(wn,list.length)} of ${list.length} words</div>`+
+    list.slice(0,wn).map(w=>`<div class="card row" style="padding:10px 14px"><span style="min-width:0;overflow-wrap:anywhere"><b>${esc(w.en)}</b> · ${esc(w.bn)}</span><button class="btn bad sm" aria-label="Delete word" onclick="saveUndo('Word deleted');S.words=S.words.filter(x=>x.id!=='${w.id}');delete S.prog['${w.id}'];save();render()">${ico('trash',14)}</button></div>`).join('')+
+    (list.length>wn?`<button class="btn alt" style="width:100%" onclick="wn+=200;render()">Show more</button>`:'');
 }
 function qPick(id){if(quiz.a)return;quiz.a=id;const l=L(day()),H=S.hard||(S.hard={});l.q++;if(id===quiz.t){l.c++;if(H[quiz.t]&&--H[quiz.t]<=0)delete H[quiz.t]}else H[quiz.t]=(H[quiz.t]||0)+1;save();render()}
 function qTypeChk(){const x=$('#sp').value.trim();if(!x)return;quiz.a=x;const l=L(day()),H=S.hard||(S.hard={}),w=W(quiz.t);l.q++;if(x.toLowerCase()===w.en.toLowerCase()){l.c++;if(H[w.id]&&--H[w.id]<=0)delete H[w.id]}else H[w.id]=(H[w.id]||0)+1;save();render()}
@@ -1164,26 +1303,163 @@ function insightsTab(){
     ${md.filter(Boolean).length>1?`<div class="card"><b>Mood</b>${svgLine(md,'#d97706')}</div>`:''}
     <div class="card"><b>Badges</b><div class="chips">${[['7-day streak',bs>=7],['30-day streak',bs>=30],['50 words',seen>=50],['100 words',seen>=100]].map(b=>`<span class="chip ${b[1]?'on':''}" style="${b[1]?'':'opacity:.5'}">${ico('award',13)} ${b[0]}</span>`).join('')}</div></div>`;
 }
+const num=v=>String(v).trim()===''?NaN:Number(v);
+const r2=v=>Math.round(v*100)/100;
+const okDate=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d<=day();
+const fail=m=>{toast(m);return false};
+const lgId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const lgDone=m=>{le=null;save();toast(m||'Saved');return true};
+
+/* ----- Save / update / delete (also used by Quick add) ----- */
+function lgPutExp(id,d,a,c,n){
+  a=num(a);
+  if(!(a>0&&isFinite(a)))return fail('Enter an amount above 0');
+  if(!okDate(d))return fail('Choose a date up to today');
+  const x={d,a:r2(a),c:c.trim()||'Other',n:n.trim()},E=S.exp||(S.exp=[]);
+  if(id){const e=E.find(z=>z.id===id);if(!e)return false;Object.assign(e,x)}else E.push({id:lgId('e'),...x});
+  return lgDone(id?'Expense updated':'Expense saved');
+}
+function lgPutBody(k,oldD,d,v){
+  v=num(v);
+  if(k==='sl'?!(v>=0&&v<=24):!(v>0&&v<=500))return fail(k==='sl'?'Sleep must be 0 to 24 hours':'Enter a weight between 0 and 500 kg');
+  if(!okDate(d))return fail('Choose a date up to today');
+  const B=S.body||(S.body={}),had=B[d]&&B[d][k]!=null;
+  if(oldD&&oldD!==d){if(had)return fail('That date already has an entry');lgRemoveBody(k,oldD)}
+  (B[d]||(B[d]={}))[k]=v;
+  return lgDone(oldD||had?'Entry updated':'Saved');
+}
+function lgRemoveBody(k,d){const o=S.body&&S.body[d];if(o){delete o[k];if(!Object.keys(o).length)delete S.body[d]}}
+// Savings goals ('sv') and books ('rb') keep a running total plus a history list
+const lgCfg={sv:{list:()=>S.sv||[],tot:'sd',target:'tg',name:'n'},rb:{list:()=>S.rb||[],tot:'rd',target:'pg',name:'t'}};
+function lgPutItem(t,id,name,target){
+  const c=lgCfg[t];name=name.trim();target=num(target);
+  if(!name)return fail('Enter a name');
+  if(!(target>0&&isFinite(target))||(t==='rb'&&!Number.isInteger(target)))return fail(t==='rb'?'Enter the number of pages':'Enter a target above 0');
+  if(id){
+    const o=c.list().find(z=>z.id===id);if(!o)return false;
+    if(t==='rb'&&target<o.rd)return fail('You have already logged '+o.rd+' pages');
+    o[c.name]=name;o[c.target]=target;return lgDone('Updated');
+  }
+  (S[t]||(S[t]=[])).push({id:lgId(t==='sv'?'v':'b'),[c.name]:name,[c.target]:target,[c.tot]:0,h:[]});
+  return lgDone('Added');
+}
+// eid: existing history entry to edit, or null to add one
+function lgPutEntry(t,id,eid,d,v){
+  const c=lgCfg[t],o=c.list().find(z=>z.id===id);if(!o)return false;
+  v=num(v);
+  if(!isFinite(v)||v===0||(t==='rb'&&(v<0||!Number.isInteger(v))))return fail(t==='rb'?'Enter whole pages above 0':'Enter an amount (negative to withdraw)');
+  if(!okDate(d))return fail('Choose a date up to today');
+  const h=o.h||[],old=eid?h.find(z=>z.id===eid):null,total=r2((o[c.tot]||0)+v-(old?old.v:0));
+  if(total<0)return fail('That would make the balance negative');
+  if(t==='rb'&&total>o.pg)return fail('Only '+(o.pg-o.rd+(old?old.v:0))+' pages left in this book');
+  if(old){old.d=d;old.v=v}else h.push({id:lgId('h'),d,v});
+  o.h=h;o[c.tot]=total;
+  return lgDone(old?'Entry updated':'Saved');
+}
+function lgDel(kind,a,b){
+  if(kind==='exp'){saveUndo('Expense deleted');S.exp=S.exp.filter(x=>x.id!==a)}
+  else if(kind==='body'){saveUndo('Entry deleted');lgRemoveBody(a,b)}
+  else if(!b){saveUndo(kind==='sv'?'Goal deleted':'Book deleted');S[kind]=S[kind].filter(x=>x.id!==a)}
+  else{
+    const c=lgCfg[kind],o=S[kind].find(x=>x.id===a),e=o&&o.h.find(x=>x.id===b);if(!e)return;
+    const total=r2(o[c.tot]-e.v);
+    if(total<0)return fail('Delete or edit the withdrawal first');
+    saveUndo('Entry deleted');o[c.tot]=total;o.h=o.h.filter(x=>x.id!==b);
+  }
+  le=null;save();render();
+}
+
+/* ----- Shared UI ----- */
+const val=id=>$('#'+id).value;
+const lgEdit=k=>{le=k;render()};
+const lgInp=(id,type,v,ph)=>`<input id="${id}" type="${type}" ${type==='number'?'step="any" inputmode="decimal"':''} ${type==='date'?`max="${day()}"`:''} value="${esc(v)}" placeholder="${ph||''}" aria-label="${ph||type}" onkeydown="if(event.key==='Enter')this.closest('[data-f]').querySelector('[data-ok]').click()">`;
+const lgForm=(inputs,call,label,cancel)=>`<div data-f><div class="lgf">${inputs}</div><div class="g"><button class="btn sm" data-ok onclick="if(${call})render()">${label}</button>${cancel?'<button class="btn alt sm" onclick="lgEdit(null)">Cancel</button>':''}</div></div>`;
+const lgRow=(text,value,key,del)=>`<div class="row lgr"><span style="min-width:0;overflow-wrap:anywhere">${text}</span><span class="g" style="margin:0;flex:none"><b>${value}</b><button class="btn alt sm" onclick="lgEdit('${key}')">Edit</button><button class="btn bad sm" aria-label="Delete" onclick="${del}">${ico('trash',13)}</button></span></div>`;
+const lgHist=(rows,title)=>`<div class="eyebrow" style="margin-top:12px">${title||'History'} (${rows.length})</div>`+
+  (rows.slice(0,ll).join('')||'<div class="mute lgr">No entries yet.</div>')+
+  (rows.length>ll?`<button class="btn alt sm" onclick="ll+=30;render()">Show more</button>`:'');
+const lgKpi=a=>`<div class="kpi">${a.map(x=>`<div class="card"><small>${x[0]}</small><b>${x[1]}</b></div>`).join('')}</div>`;
+const lgRanges=()=>`<div class="g" style="margin:0 0 10px">${[[7,'7 days'],[30,'30 days'],[90,'90 days'],[0,'All']].map(r=>`<button class="btn ${lr===r[0]?'':'alt'} sm" style="flex:1" onclick="lr=${r[0]};render()">${r[1]}</button>`).join('')}</div>`;
+const lgFrom=()=>lr?back(lr-1):'';
+const short=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+
+// pts: [{x:label, y:number, t:time (line charts)}]
+function lgChart(pts,color,line){
+  if(!pts.length||(!line&&!pts.some(p=>p.y)))return '<div class="mute" style="padding:18px 0;text-align:center">No data in this period</div>';
+  const W=320,H=150,L0=40,R=8,T=10,B=20,ys=pts.map(p=>p.y);
+  let mx=Math.max(...ys),mn=line?Math.min(...ys):0;
+  if(line){const pad=(mx-mn)*.1||Math.abs(mx)*.05||1;mx+=pad;mn=Math.max(0,mn-pad)}
+  const Y=v=>T+(1-(v-mn)/((mx-mn)||1))*(H-T-B),n=pts.length,bw=(W-L0-R)/n,t0=pts[0].t,span=pts[n-1].t-t0;
+  const X=i=>line?(span?L0+4+(pts[i].t-t0)/span*(W-L0-R-8):(L0+W-R)/2):L0+bw*(i+.5);
+  const f=v=>Math.abs(v)>=10000?r2(v/1000)+'k':Math.round(v*10)/10;
+  const tap=p=>`onclick="toast('${p.x}: ${p.y}')"`;
+  const grid=[mn,(mn+mx)/2,mx].map(v=>`<line x1="${L0}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/><text x="${L0-5}" y="${Y(v)+3}" text-anchor="end" font-size="9" style="fill:var(--mute)">${f(v)}</text>`).join('');
+  const marks=line
+    ?`<path d="${pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p.y).toFixed(1)).join('')}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>`+pts.map((p,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${n>40?2:3.5}" fill="${color}" ${tap(p)}><title>${p.x}: ${p.y}</title></circle>`).join('')
+    :pts.map((p,i)=>`<rect x="${(X(i)-bw*.35).toFixed(1)}" y="${Y(p.y).toFixed(1)}" width="${(bw*.7).toFixed(1)}" height="${Math.max(0,H-B-Y(p.y)).toFixed(1)}" rx="${Math.min(3,bw*.3).toFixed(1)}" fill="${color}"/><rect x="${(X(i)-bw/2).toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${H-T-B}" fill="transparent" ${tap(p)}><title>${p.x}: ${p.y}</title></rect>`).join('');
+  const lab=(i,a)=>`<text x="${X(i).toFixed(1)}" y="${H-5}" text-anchor="${a}" font-size="9" style="fill:var(--mute)">${pts[i].x}</text>`;
+  const labels=n===1?lab(0,'middle'):lab(0,'start')+lab(n-1,'end')+(n>4&&!line?lab(Math.floor(n/2),'middle'):'');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Chart" style="display:block;margin-top:8px">${grid}${marks}${labels}</svg>`;
+}
+// Daily totals from [{d,v}]; grouped by month when the period is long
+function lgDaily(list){
+  const T=day(),first=list.reduce((m,e)=>e.d<m?e.d:m,T),from=lgFrom()||first,n=diffD(T,from)+1,month=n>92,o=new Map();
+  for(let i=0;i<n;i++){const d=addD(from,i);o.set(month?d.slice(0,7):d,0)}
+  list.forEach(e=>{const k=month?e.d.slice(0,7):e.d;if(o.has(k))o.set(k,r2(o.get(k)+e.v))});
+  return [...o].map(([k,y])=>({x:month?new Date(k+'-01T12:00').toLocaleDateString('en-GB',{month:'short',year:'2-digit'}).replace("'",''):short(k),y}));
+}
+const lgPoint=(d,y)=>({x:short(d),y,t:+new Date(d+'T12:00')});
+const byDate=a=>a.map((e,i)=>[e,i]).sort((x,y)=>y[0].d.localeCompare(x[0].d)||y[1]-x[1]).map(x=>x[0]);
+
+function lgSpend(){
+  const E=S.exp||[],from=lgFrom(),P=byDate(E).filter(e=>e.d>=from),tot=P.reduce((a,e)=>a+(+e.a||0),0);
+  const cats={};P.forEach(e=>cats[e.c]=(cats[e.c]||0)+(+e.a||0));
+  const top=Object.entries(cats).sort((a,b)=>b[1]-a[1]),mx=top.length?top[0][1]:1;
+  return `<div class="card"><b>Add expense</b>${lgForm(lgInp('ea','number','','Amount')+lgInp('ec','text','','Category')+lgInp('ed','date',day())+lgInp('eno','text','','Note'),"lgPutExp(null,val('ed'),val('ea'),val('ec'),val('eno'))",'Save')}</div>`+
+    lgRanges()+lgKpi([['Total',r2(tot)],['Entries',P.length]])+
+    `<div class="card"><b>Spending</b>${lgChart(lgDaily(E.map(e=>({d:e.d,v:+e.a||0}))),'var(--acc)')}</div>`+
+    (top.length?`<div class="card"><b>By category</b>${top.map(([c,v])=>`<div class="row" style="margin-top:8px;font-size:13px"><span>${esc(c)}</span><span class="mute">${r2(v)}</span></div>${bar(v/mx)}`).join('')}</div>`:'')+
+    `<div class="card">${lgHist(P.map(e=>le==='exp:'+e.id
+      ?lgForm(lgInp('xa','number',e.a,'Amount')+lgInp('xc','text',e.c,'Category')+lgInp('xd','date',e.d)+lgInp('xn','text',e.n||'','Note'),`lgPutExp('${e.id}',val('xd'),val('xa'),val('xc'),val('xn'))`,'Update',1)
+      :lgRow(`${short(e.d)} ${e.d.slice(0,4)} · ${esc(e.c)} <span class="mute">${esc(e.n||'')}</span>`,esc(e.a),'exp:'+e.id,`lgDel('exp','${e.id}')`)))}</div>`;
+}
+function lgBody(k){
+  const sl=k==='sl',B=S.body||{},all=Object.keys(B).filter(d=>B[d]&&B[d][k]!=null).sort(),P=all.filter(d=>d>=lgFrom()),v=P.map(d=>+B[d][k]),u=sl?' h':' kg';
+  return `<div class="card"><b>${sl?'Log sleep (hours)':'Log weight (kg)'}</b>${lgForm(lgInp('bv','number',(B[day()]||{})[k]??'',sl?'Hours':'kg')+lgInp('bd','date',day()),`lgPutBody('${k}',null,val('bd'),val('bv'))`,'Save')}</div>`+
+    lgRanges()+lgKpi(sl?[['Average',v.length?r2(v.reduce((a,x)=>a+x,0)/v.length)+u:'–'],['Goal',(S.sg||8)+u],['Lowest',v.length?Math.min(...v)+u:'–'],['Highest',v.length?Math.max(...v)+u:'–']]
+      :[['Latest',v.length?v[v.length-1]+u:'–'],['Change',v.length>1?(v[v.length-1]>v[0]?'+':'')+r2(v[v.length-1]-v[0])+u:'–'],['Lowest',v.length?Math.min(...v)+u:'–'],['Highest',v.length?Math.max(...v)+u:'–']])+
+    `<div class="card"><b>${sl?'Sleep':'Weight'} trend</b>${lgChart(P.map(d=>lgPoint(d,+B[d][k])),sl?'#3b82f6':'#ec4899',true)}</div>`+
+    `<div class="card">${lgHist(P.slice().reverse().map(d=>le===k+':'+d
+      ?lgForm(lgInp('xv','number',B[d][k],sl?'Hours':'kg')+lgInp('xd','date',d),`lgPutBody('${k}','${d}',val('xd'),val('xv'))`,'Update',1)
+      :lgRow(`${short(d)} ${d.slice(0,4)}`,esc(B[d][k])+u,k+':'+d,`lgDel('body','${k}','${d}')`)))}</div>`;
+}
+function lgItems(t){
+  const sv=t==='sv',c=lgCfg[t],from=lgFrom();
+  return `<div class="card"><b>${sv?'New savings goal':'Add book'}</b>${lgForm(lgInp('nn','text','',sv?'Goal name':'Title')+lgInp('nt','number','',sv?'Target':'Pages'),`lgPutItem('${t}',null,val('nn'),val('nt'))`,'Add')}</div>`+
+    (c.list().length?lgRanges():'')+
+    c.list().map(o=>{
+      const name=o[c.name],tg=o[c.target],tot=o[c.tot]||0,h=o.h||[],p=Math.min(1,tot/tg),I=o.id;
+      const earlier=r2(tot-h.reduce((a,e)=>a+e.v,0)); // saved before history existed
+      let chart;
+      if(sv){
+        let run=earlier;const days=new Map();
+        byDate(h).reverse().forEach(e=>{run=r2(run+e.v);days.set(e.d,run)});
+        chart=lgChart([...days].filter(x=>x[0]>=from).map(x=>lgPoint(...x)),'#557765',true);
+      }else chart=lgChart(lgDaily(h),'#3b82f6');
+      const rows=byDate(h).map(e=>le===t+':'+I+':'+e.id
+        ?lgForm(lgInp('xv','number',e.v,sv?'Amount':'Pages')+lgInp('xd','date',e.d),`lgPutEntry('${t}','${I}','${e.id}',val('xd'),val('xv'))`,'Update',1)
+        :lgRow(`${short(e.d)} ${e.d.slice(0,4)}`,(e.v>0?'+':'')+e.v,t+':'+I+':'+e.id,`lgDel('${t}','${I}','${e.id}')`));
+      return `<div class="card">`+(le===t+':'+I
+        ?lgForm(lgInp('xn','text',name,'Name')+lgInp('xt','number',tg,sv?'Target':'Pages'),`lgPutItem('${t}','${I}',val('xn'),val('xt'))`,'Update',1)
+        :`<div class="row" style="gap:12px">${ring(tot/tg,sv?'var(--acc)':'#3b82f6',Math.round(p*100)+'%',64)}<div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(name)}</b><div class="mute">${tot} / ${tg}${sv?'':' pages'}</div></div><button class="btn alt sm" onclick="lgEdit('${t}:${I}')">Edit</button><button class="btn bad sm" aria-label="Delete" onclick="lgDel('${t}','${I}')">${ico('trash',14)}</button></div>`)+
+        lgForm(lgInp('a_'+I,'number','',sv?'Add amount':'Pages read')+lgInp('d_'+I,'date',day()),`lgPutEntry('${t}','${I}',null,val('d_${I}'),val('a_${I}'))`,'Save')+
+        `<div class="eyebrow" style="margin-top:12px">${sv?'Balance over time':'Pages per day'}</div>${chart}`+lgHist(rows)+
+        (earlier?`<div class="mute">Includes ${earlier} logged before history was added.</div>`:'')+`</div>`;
+    }).join('');
+}
 function logsTab(){
-  const tb=`<h1>Logs</h1><div class="tabs">${[['money','Spend'],['save','Save'],['read','Books'],['sleep','Sleep'],['weight','Weight']].map(s=>`<button class="btn ${lg===s[0]?'':'alt'}" onclick="lg='${s[0]}';render()">${s[1]}</button>`).join('')}</div>`;
-  if(lg==='money'){
-    const T=day(),E=S.exp||[];
-    return tb+`<div class="card"><b>Add expense</b><div class="g"><input id="ea" type="number" placeholder="Amount"><input id="ec" placeholder="Category"></div><div class="g"><input id="en" placeholder="Note"><button class="btn sm" onclick="const a=+$('#ea').value;if(a>0){(S.exp=S.exp||[]).push({id:'e'+Date.now(),d:'${T}',a,c:$('#ec').value.trim()||'Other',n:$('#en').value.trim()});save();render()}">Add</button></div></div>`+
-      E.slice().reverse().slice(0,30).map(e=>`<div class="card row" style="padding:9px 14px"><span>${e.d.slice(5)} · ${esc(e.c)} ${esc(e.n||'')}</span><span class="g" style="margin:0"><b>${e.a}</b><button class="btn bad sm" onclick="saveUndo('Expense deleted');S.exp=S.exp.filter(x=>x.id!=='${e.id}');save();render()">${ico('trash',13)}</button></span></div>`).join('');
-  }
-  if(lg==='save'){
-    const Sv=S.sv||[];
-    return tb+`<div class="card"><b>New savings goal</b><div class="g"><input id="sg_n" placeholder="Goal name"><input id="sg_t" type="number" placeholder="Target" style="width:96px;flex:none"></div><div class="g"><button class="btn sm" onclick="const n=$('#sg_n').value.trim(),t=+$('#sg_t').value;if(n&&t>0){(S.sv=S.sv||[]).push({id:'v'+Date.now(),n,tg:t,sd:0});save();render()}">Add</button></div></div>`+
-      Sv.map(g=>`<div class="card"><div class="row" style="gap:12px">${ring(g.sd/g.tg,'var(--acc)',Math.round(Math.min(1,g.sd/g.tg)*100)+'%',64)}<div style="flex:1"><b>${esc(g.n)}</b><div class="mute">${g.sd} / ${g.tg}</div></div><button class="btn bad sm" onclick="saveUndo('Goal deleted');S.sv=S.sv.filter(x=>x.id!=='${g.id}');save();render()">${ico('trash',14)}</button></div><div class="g"><input id="sp_${g.id}" type="number" placeholder="Add amount"><button class="btn sm" onclick="const v=parseFloat($('#sp_${g.id}').value);if(!isNaN(v)){const o=S.sv.find(x=>x.id==='${g.id}');o.sd=Math.max(0,o.sd+v);save();render()}">Add</button></div></div>`).join('');
-  }
-  if(lg==='read'){
-    const B=S.rb||[];
-    return tb+`<div class="card"><b>Add book</b><div class="g"><input id="rb_t" placeholder="Title"><input id="rb_p" type="number" placeholder="Pages" style="width:86px;flex:none"></div><div class="g"><button class="btn sm" onclick="const t=$('#rb_t').value.trim(),p=+$('#rb_p').value;if(t&&p>0){(S.rb=S.rb||[]).push({id:'b'+Date.now(),t,pg:p,rd:0});save();render()}">Add</button></div></div>`+
-      B.map(b=>`<div class="card"><div class="row" style="gap:12px">${ring(b.rd/b.pg,'#3b82f6',Math.round(Math.min(1,b.rd/b.pg)*100)+'%',64)}<div style="flex:1"><b>${esc(b.t)}</b><div class="mute">${b.rd} / ${b.pg} pages</div></div><button class="btn bad sm" onclick="saveUndo('Book deleted');S.rb=S.rb.filter(x=>x.id!=='${b.id}');save();render()">${ico('trash',14)}</button></div><div class="g"><input id="rr_${b.id}" type="number" placeholder="Pages read"><button class="btn sm" onclick="const v=parseInt($('#rr_${b.id}').value);if(v>0){const o=S.rb.find(x=>x.id==='${b.id}');o.rd=Math.min(o.pg,o.rd+v);save();render()}">Add</button></div></div>`).join('');
-  }
-  const k=lg==='sleep'?'sl':'w',B=S.body||{},T=day(),ds=Array.from({length:14},(_,i)=>back(13-i));
-  return tb+`<div class="card"><b>Log today (${lg==='sleep'?'hours':'kg'})</b><div class="g"><input id="bv" type="number" step="any" value="${(B[T]||{})[k]||''}"><button class="btn sm" onclick="const x=parseFloat($('#bv').value);if(!isNaN(x)){S.body=S.body||{};(S.body['${T}']=S.body['${T}']||{})['${k}']=x;save();render()}">Save</button></div></div>
-    <div class="card"><b>Last 14 days</b>${svgLine(ds.map(d=>(B[d]||{})[k]||null),lg==='sleep'?'#3b82f6':'#ec4899')}</div>`;
+  const tb=`<h1>Logs</h1><div class="tabs">${[['money','Spend'],['save','Save'],['read','Books'],['sleep','Sleep'],['weight','Weight']].map(s=>`<button class="btn ${lg===s[0]?'':'alt'}" onclick="lg='${s[0]}';le=null;ll=10;render()">${s[1]}</button>`).join('')}</div>`;
+  return tb+(lg==='money'?lgSpend():lg==='save'?lgItems('sv'):lg==='read'?lgItems('rb'):lgBody(lg==='sleep'?'sl':'w'));
 }
 
 /* =====================================================================
@@ -1249,9 +1525,9 @@ function quickSheet(){
   if(!qm)return `<div style="font-size:18px;font-weight:700;margin-bottom:12px">Quick add</div><div class="qg">${b('habit','habits','Habit')}${b('task','check','Task')}${b('word','vocab','Word')}${b('exp','wallet','Expense')}${b('sl','sleep','Sleep')}${b('w','weight','Weight')}${b('mood','mood4','Mood')}${b('focus','study','Focus')}${S.gender==='f'?b('per','cycle','Period'):b('jr','journal','Journal')}</div>`;
   if(qm==='habit'){const T=day();return backBtn+S.habits.map(h=>{const on=hDone(h,T);return `<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span class="g" style="margin:0">${ico(h.e,16)} ${esc(h.name)}</span>${h.tg?`<button class="btn sm" onclick="hadj('${h.id}',1);renderSheet()">+${h.st||1}</button>`:`<button class="chk ${on?'on':''}" onclick="hdTog('${h.id}','${T}');renderSheet()">${on?ico('check',14):''}</button>`}</div>`}).join('')}
   if(qm==='task')return backBtn+`<b>New task</b><div class="g"><input id="qt" placeholder="What needs doing?"><button class="btn sm" onclick="const x=$('#qt').value.trim();if(x){(S.todos=S.todos||[]).push({id:'t'+Date.now(),t:x,done:0,date:day()});save();closeSheet();toast('Task added');render()}">Add</button></div>`;
-  if(qm==='word')return backBtn+`<b>New word</b><div class="g"><input id="qen" placeholder="English"><input id="qbn" placeholder="বাংলা"></div><div class="g"><button class="btn" style="flex:1" onclick="addW($('#qen').value.trim(),$('#qbn').value.trim(),'');save();closeSheet();toast('Word added');render()">Add</button></div>`;
-  if(qm==='exp')return backBtn+`<b>New expense</b><div class="g"><input id="qea" type="number" placeholder="Amount"><input id="qec" placeholder="Category"></div><div class="g"><button class="btn" style="flex:1" onclick="const a=+$('#qea').value;if(a>0){(S.exp=S.exp||[]).push({id:'e'+Date.now(),d:day(),a,c:$('#qec').value.trim()||'Other',n:''});save();closeSheet();toast('Expense saved');render()}">Save</button></div>`;
-  if(qm==='sl'||qm==='w')return backBtn+`<b>${qm==='sl'?'Sleep (hours)':'Weight (kg)'}</b><div class="g"><input id="qbv" type="number" step="any"><button class="btn sm" onclick="const v=parseFloat($('#qbv').value);if(!isNaN(v)){S.body=S.body||{};(S.body[day()]=S.body[day()]||{})['${qm}']=v;save();closeSheet();toast('Saved');render()}">Save</button></div>`;
+  if(qm==='word')return backBtn+`<b>New word</b><div class="g"><input id="qen" placeholder="English"><input id="qbn" placeholder="বাংলা"></div><div class="g"><button class="btn" style="flex:1" onclick="wbAdd('q',true)">Add</button></div><div class="g"><button class="btn alt sm" style="flex:1" onclick="closeSheet();tab='vocab';vsub='words';render()">Add many words</button></div>`;
+  if(qm==='exp')return backBtn+`<b>New expense</b><div class="g"><input id="qea" type="number" step="any" inputmode="decimal" placeholder="Amount"><input id="qec" placeholder="Category"></div><div class="g"><button class="btn" style="flex:1" onclick="if(lgPutExp(null,day(),$('#qea').value,$('#qec').value,'')){closeSheet();render()}">Save</button></div>`;
+  if(qm==='sl'||qm==='w')return backBtn+`<b>${qm==='sl'?'Sleep (hours)':'Weight (kg)'}</b><div class="g"><input id="qbv" type="number" step="any" inputmode="decimal"><button class="btn sm" onclick="if(lgPutBody('${qm}',null,day(),$('#qbv').value)){closeSheet();render()}">Save</button></div>`;
   if(qm==='mood')return backBtn+`<b>How are you feeling?</b><div class="g">${[1,2,3,4,5].map(i=>`<button class="btn alt" style="flex:1" onclick="jset('m',${i});closeSheet();toast('Mood saved')">${ico('mood'+i,22)}</button>`).join('')}</div>`;
   if(qm==='focus')return backBtn+`<b>Start focus session</b><div class="g"><select id="qfs">${subs().map(s=>`<option value="${s.id}">${esc(s.n)}</option>`).join('')}</select><button class="btn sm" onclick="S.tm={mode:'pomo',sid:$('#qfs').value,phase:'focus',dur:S.pf||25,acc:0,st:Date.now(),round:0,fm:false};tab='study';sv='timer';save();closeSheet();render()">Start</button></div>`;
   if(qm==='per')return backBtn+`<b>Log period start today?</b><div class="g"><button class="btn" style="flex:1" onclick="S.cy=S.cy||[];if(!S.cy.some(c=>c.s===day()))S.cy.push({s:day(),e:null});save();closeSheet();toast('Period logged');render()">Log period</button></div>`;
